@@ -41,6 +41,12 @@
         📋 Movimientos
     </button>
 
+    <button
+    class="nav-btn"
+    data-page="mezclas">
+    🧪 Mezclas
+</button>
+
     <button id="btn-exportar-json" class="btn btn-secondary" type="button">
     💾 Exportar JSON
 </button>
@@ -236,6 +242,151 @@
 
 </main>
 
+<!-- =====================================================
+     PÁGINA MEZCLAS
+===================================================== -->
+
+<section
+    id="mezclas"
+    class="page">
+
+    <div class="page-heading">
+
+        <div>
+            <h2>🧪 Mezclas</h2>
+
+            <p>
+                Calcula las características de una mezcla
+                a partir de diferentes procedencias.
+            </p>
+        </div>
+
+    </div>
+
+    <!-- TOTAL DE LITROS -->
+
+    <div class="mezclas-resumen-superior">
+
+        <span>TOTAL DE LITROS DE LA MEZCLA</span>
+
+        <strong id="mezclaTotalLitros">0 L</strong>
+
+    </div>
+
+
+    <!-- TABLA DE MEZCLAS -->
+
+    <div class="card mezclas-card">
+
+        <div class="table-container mezclas-tabla-container">
+
+            <table class="mezclas-table">
+
+                <thead>
+                    <tr>
+                        <th>Procedencia</th>
+                        <th>Litros</th>
+                        <th>Añada</th>
+                        <th>Glucosa + Fructosa</th>
+                        <th>Azúcares Reductores</th>
+                        <th>Grado Alcohólico</th>
+                        <th>pH</th>
+                        <th>Acidez Total</th>
+                        <th>Ácido Acético</th>
+                        <th>Ácido Málico</th>
+                        <th>Características</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody id="mezclaBody"></tbody>
+
+            </table>
+
+        </div>
+
+
+        <!-- BOTONES -->
+
+        <div class="mezclas-botones">
+
+            <button
+                type="button"
+                id="mezclaAnadirFila"
+                class="btn btn-secondary">
+
+                ＋ Añadir Fila
+
+            </button>
+
+            <button
+                type="button"
+                id="mezclaCalcular"
+                class="btn btn-primary">
+
+                🧮 Calcular
+
+            </button>
+
+            <button
+                type="button"
+                id="mezclaTransferir"
+                class="btn btn-outline">
+
+                ↗ Transferir
+
+            </button>
+
+            <button
+    type="button"
+    id="mezclaPDF"
+    class="btn btn-primary">
+    📄 Exportar Mezcla a PDF
+</button>
+
+        </div>
+
+    </div>
+
+
+    <!-- DEPÓSITO DE DESTINO -->
+
+    <div class="mezclas-destino">
+
+        <label for="mezclaDestino">
+            DEPÓSITO DE DESTINO
+        </label>
+
+        <input
+            type="text"
+            id="mezclaDestino"
+            placeholder="Ej. 3, 12, Auxiliar 1..."
+            autocomplete="off">
+
+        <small>
+            Escribe el nombre o número del depósito
+            donde quieres guardar el análisis de la mezcla.
+        </small>
+
+    </div>
+
+
+    <!-- RESULTADO DEL CÁLCULO -->
+
+    <div
+        id="mezclaResultado"
+        class="mezclas-resultado">
+
+        <h3>Resultado de la Mezcla</h3>
+
+        <p>
+            Pulsa Calcular para obtener los resultados.
+        </p>
+
+    </div>
+
+</section>
+
 
 
 <!-- =====================================================
@@ -255,7 +406,7 @@
         <div class="modal-header">
 
             <h3 id="mtitle">
-                Añadir depósito
+                Añadir Depósito
             </h3>
 
             <button

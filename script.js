@@ -215,13 +215,20 @@
 
 
                         if (
-                            boton.dataset.page ===
-                            "movimientos"
-                        ) {
+    boton.dataset.page === "movimientos"
+) {
 
-                            renderizarMovimientos();
+    renderizarMovimientos();
 
-                        }
+}
+
+if (
+    boton.dataset.page === "mezclas"
+) {
+
+    actualizarTotalLitrosMezcla();
+
+}
 
                     }
                 );
@@ -4075,6 +4082,1153 @@ if (comentarioAnalisis) {
         }
 
 
+/* =====================================================
+   MEZCLAS
+===================================================== */
+
+let resultadoMezclaActual = null;
+
+const STORAGE_MEZCLAS = "bodega_mezclas_v1";
+
+
+/* CAMPOS DEL ANÁLISIS 2 */
+
+const CAMPOS_ANALISIS_MEZCLA = [
+    { clave: "glucosa", titulo: "Glucosa + Fructosa" },
+    { clave: "reductores", titulo: "Azúcares reductores" },
+    { clave: "alcohol", titulo: "Grado alcohólico" },
+    { clave: "ph", titulo: "pH" },
+    { clave: "acidez", titulo: "Acidez total" },
+    { clave: "acetico", titulo: "Ácido acético" },
+    { clave: "malico", titulo: "Ácido málico" }
+];
+
+
+/* PROCEDENCIAS DISPONIBLES */
+
+function obtenerProcedenciasMezcla() {
+
+    const lista = [];
+
+    // Añadir todos los depósitos existentes
+    depositos.forEach(deposito => {
+
+        const nombre = String(deposito.nombre || "").trim();
+
+        if (nombre && !lista.includes(nombre)) {
+            lista.push(nombre);
+        }
+
+    });
+
+    // Añadir procedencias especiales
+    [
+        "Auxiliar 1",
+        "Auxiliar 2",
+        "H1",
+        "H2",
+        "Barricas"
+    ].forEach(nombre => {
+
+        if (!lista.includes(nombre)) {
+            lista.push(nombre);
+        }
+
+    });
+
+    return lista;
+}
+
+
+/* BUSCAR DEPÓSITO POR NOMBRE */
+
+function buscarDepositoMezcla(nombre) {
+
+    const nombreBuscado = String(nombre || "")
+        .trim()
+        .toLowerCase();
+
+    if (!nombreBuscado || nombreBuscado === "barricas") {
+        return null;
+    }
+
+    return depositos.find(deposito => {
+
+        return String(deposito.nombre || "")
+            .trim()
+            .toLowerCase() === nombreBuscado;
+
+    }) || null;
+}
+
+
+/* =========================================
+   GUARDAR MEZCLAS
+========================================= */
+
+function guardarEstadoMezcla() {
+
+    const estado = {
+        filas: obtenerDatosFilasMezcla(),
+        destino: $("mezclaDestino").value,
+        resultado: resultadoMezclaActual
+    };
+
+    try {
+
+        localStorage.setItem(
+            STORAGE_MEZCLAS,
+            JSON.stringify(estado)
+        );
+
+    } catch (error) {
+
+        console.error("Error guardando mezclas:", error);
+
+    }
+
+}
+
+
+/* =========================================
+   RECUPERAR MEZCLAS
+========================================= */
+
+function recuperarEstadoMezcla() {
+
+    let estado;
+
+    try {
+
+        estado = JSON.parse(
+            localStorage.getItem(STORAGE_MEZCLAS)
+        );
+
+    } catch (error) {
+
+        console.error("Error recuperando mezclas:", error);
+
+        return;
+
+    }
+
+    if (!estado || !Array.isArray(estado.filas)) {
+        return;
+    }
+
+    const tbody = $("mezclaBody");
+
+    // Borrar la fila inicial que crea la aplicación
+    tbody.innerHTML = "";
+
+    // Recuperar todas las filas guardadas
+    estado.filas.forEach(datos => {
+
+        const fila = crearFilaMezcla();
+
+        fila.querySelectorAll("[data-mezcla-campo]")
+            .forEach(input => {
+
+                const clave = input.dataset.mezclaCampo;
+
+                if (
+                    datos[clave] !== undefined &&
+                    datos[clave] !== null
+                ) {
+
+                    input.value = datos[clave];
+
+                }
+
+            });
+
+    });
+
+    // Si no había ninguna fila guardada,
+    // crear una fila vacía
+    if (!estado.filas.length) {
+        crearFilaMezcla();
+    }
+
+    // Recuperar el destino
+    $("mezclaDestino").value =
+        estado.destino || "";
+
+    // Recuperar el resultado calculado
+    resultadoMezclaActual =
+        estado.resultado || null;
+
+    actualizarTotalLitrosMezcla();
+
+    // Mostrar el resultado guardado
+    if (resultadoMezclaActual) {
+
+        mostrarResultadoMezcla(
+            resultadoMezclaActual
+        );
+
+    }
+
+}
+
+
+
+/* CREAR UNA FILA */
+
+function crearFilaMezcla() {
+
+    const procedencias = obtenerProcedenciasMezcla();
+
+    const opciones = crearOpciones(procedencias, "");
+
+    const fila = document.createElement("tr");
+
+    fila.innerHTML = `
+        <td>
+            <select data-mezcla-campo="procedencia">
+                ${opciones}
+            </select>
+        </td>
+
+        <td>
+            <input type="number"
+                min="0"
+                step="any"
+                data-mezcla-campo="litros">
+        </td>
+
+        <td>
+            <input type="number"
+                step="1"
+                data-mezcla-campo="anada">
+        </td>
+
+        <td><input type="number" step="any" data-mezcla-campo="glucosa"></td>
+        <td><input type="number" step="any" data-mezcla-campo="reductores"></td>
+        <td><input type="number" step="any" data-mezcla-campo="alcohol"></td>
+        <td><input type="number" step="any" data-mezcla-campo="ph"></td>
+        <td><input type="number" step="any" data-mezcla-campo="acidez"></td>
+        <td><input type="number" step="any" data-mezcla-campo="acetico"></td>
+        <td><input type="number" step="any" data-mezcla-campo="malico"></td>
+
+        <td>
+            <input type="text"
+                data-mezcla-campo="caracteristicas">
+        </td>
+
+        <td>
+            <button type="button"
+                class="delete-row"
+                data-mezcla-eliminar
+                title="Eliminar fila">
+                ×
+            </button>
+        </td>
+    `;
+
+    $("mezclaBody").appendChild(fila);
+
+    return fila;
+}
+
+
+/* INICIAR PÁGINA */
+
+function iniciarMezclas() {
+
+    crearFilaMezcla();
+
+    $("mezclaAnadirFila").addEventListener(
+        "click",
+        () => {
+            crearFilaMezcla();
+            actualizarTotalLitrosMezcla();
+            resultadoMezclaActual = null;
+
+            guardarEstadoMezcla();
+        }
+    );
+
+    $("mezclaBody").addEventListener(
+        "click",
+        evento => {
+
+            const boton = evento.target.closest(
+                "[data-mezcla-eliminar]"
+            );
+
+            if (!boton) return;
+
+            boton.closest("tr").remove();
+
+            actualizarTotalLitrosMezcla();
+
+            resultadoMezclaActual = null;
+
+            guardarEstadoMezcla();
+        }
+    );
+
+    $("mezclaBody").addEventListener(
+        "change",
+        evento => {
+
+            const elemento = evento.target;
+
+            if (
+                elemento.dataset.mezclaCampo === "procedencia"
+            ) {
+
+                cargarAnalisisProcedenciaMezcla(
+                    elemento.closest("tr"),
+                    elemento.value
+                );
+
+            }
+
+            resultadoMezclaActual = null;
+
+            guardarEstadoMezcla();
+        }
+    );
+
+    $("mezclaBody").addEventListener(
+        "input",
+        evento => {
+
+            if (
+                evento.target.dataset.mezclaCampo === "litros"
+            ) {
+                actualizarTotalLitrosMezcla();
+            }
+
+            resultadoMezclaActual = null;
+
+            guardarEstadoMezcla();
+        }
+    );
+
+    $("mezclaCalcular").addEventListener(
+        "click",
+        calcularMezcla
+    );
+
+    $("mezclaTransferir").addEventListener(
+        "click",
+        transferirMezcla
+    );
+
+    $("mezclaPDF").addEventListener(
+    "click",
+    exportarMezclaPDF
+);
+
+    $("mezclaDestino").addEventListener(
+    "input",
+    guardarEstadoMezcla
+);
+
+    actualizarTotalLitrosMezcla();
+
+    recuperarEstadoMezcla();
+}
+
+
+/* CARGAR ANÁLISIS DE LA PROCEDENCIA */
+
+function cargarAnalisisProcedenciaMezcla(fila, procedencia) {
+
+    const deposito = buscarDepositoMezcla(procedencia);
+
+    CAMPOS_ANALISIS_MEZCLA.forEach(campo => {
+
+        const input = fila.querySelector(
+            `[data-mezcla-campo="${campo.clave}"]`
+        );
+
+        if (!input) return;
+
+        if (!deposito || !deposito.analisis2) {
+
+            input.value = "";
+
+            return;
+        }
+
+       const valor = deposito.analisis2[campo.clave];
+
+input.value =
+    valor !== undefined && valor !== null
+        ? String(valor).trim().replace(",", ".")
+        : "";
+
+    });
+
+}
+
+
+/* CONVERTIR NÚMEROS */
+
+function convertirNumeroMezcla(valor) {
+
+    if (
+        valor === null ||
+        valor === undefined ||
+        String(valor).trim() === ""
+    ) {
+        return null;
+    }
+
+    const numero = Number(
+        String(valor)
+            .trim()
+            .replace(",", ".")
+    );
+
+    return Number.isFinite(numero)
+        ? numero
+        : null;
+}
+
+
+/* FORMATO DE NÚMEROS */
+
+function formatoMezcla(valor, decimales = 2) {
+
+    if (valor === null || !Number.isFinite(valor)) {
+        return "—";
+    }
+
+    return valor.toLocaleString("es-ES", {
+        maximumFractionDigits: decimales
+    });
+}
+
+
+/* TOTAL DE LITROS */
+
+function actualizarTotalLitrosMezcla() {
+
+    let total = 0;
+
+    $("mezclaBody").querySelectorAll("tr").forEach(fila => {
+
+        const input = fila.querySelector(
+            '[data-mezcla-campo="litros"]'
+        );
+
+        const litros = convertirNumeroMezcla(input.value);
+
+        if (litros !== null && litros > 0) {
+            total += litros;
+        }
+
+    });
+
+    $("mezclaTotalLitros").textContent =
+        formatoMezcla(total, 0) + " L";
+
+}
+
+
+/* RECOGER FILAS */
+
+function obtenerDatosFilasMezcla() {
+
+    const filas = [];
+
+    $("mezclaBody").querySelectorAll("tr").forEach(fila => {
+
+        const datos = {};
+
+        fila.querySelectorAll("[data-mezcla-campo]").forEach(input => {
+
+            datos[input.dataset.mezclaCampo] = input.value;
+
+        });
+
+        filas.push(datos);
+
+    });
+
+    return filas;
+}
+
+
+/* CALCULAR MEDIAS PONDERADAS */
+
+function obtenerResultadoCalculoMezcla() {
+
+    const filas = obtenerDatosFilasMezcla();
+
+    const resultado = {
+        litros: 0,
+        anadas: {},
+        analisis: {}
+    };
+
+    const acumulados = {};
+
+    CAMPOS_ANALISIS_MEZCLA.forEach(campo => {
+
+        acumulados[campo.clave] = {
+            suma: 0,
+            litros: 0
+        };
+
+    });
+
+    filas.forEach(fila => {
+
+        const litros = convertirNumeroMezcla(fila.litros);
+
+        if (litros === null || litros <= 0) return;
+
+        resultado.litros += litros;
+
+        const anada =
+            String(fila.anada || "").trim() || "Sin añada";
+
+        resultado.anadas[anada] =
+            (resultado.anadas[anada] || 0) + litros;
+
+        CAMPOS_ANALISIS_MEZCLA.forEach(campo => {
+
+            const valor = convertirNumeroMezcla(
+                fila[campo.clave]
+            );
+
+            if (valor === null || valor < 0) return;
+
+            if (campo.clave === "ph") {
+
+                if (valor <= 0 || valor > 14) return;
+
+                acumulados.ph.suma +=
+                    litros * Math.pow(10, -valor);
+
+                acumulados.ph.litros += litros;
+
+            } else {
+
+                acumulados[campo.clave].suma +=
+                    valor * litros;
+
+                acumulados[campo.clave].litros += litros;
+
+            }
+
+        });
+
+    });
+
+    CAMPOS_ANALISIS_MEZCLA.forEach(campo => {
+
+        const datos = acumulados[campo.clave];
+
+        if (datos.litros === 0) {
+
+            resultado.analisis[campo.clave] = null;
+
+        } else if (campo.clave === "ph") {
+
+            resultado.analisis.ph =
+                -Math.log10(datos.suma / datos.litros);
+
+        } else {
+
+            resultado.analisis[campo.clave] =
+                datos.suma / datos.litros;
+
+        }
+
+    });
+
+    return resultado;
+}
+
+
+/* MOSTRAR RESULTADO */
+
+function mostrarResultadoMezcla(resultado) {
+
+    let html = `
+        <h3>Resultado de la Mezcla</h3>
+
+        <p>
+            <strong>Litros Totales:</strong>
+            ${formatoMezcla(resultado.litros, 0)} L
+        </p>
+
+        <h4>Litros por Añada</h4>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Añada</th>
+                    <th>Litros</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    Object.entries(resultado.anadas).forEach(
+        ([anada, litros]) => {
+
+            html += `
+                <tr>
+                    <td>${escapar(anada)}</td>
+                    <td>${formatoMezcla(litros, 0)} L</td>
+                </tr>
+            `;
+
+        }
+    );
+
+    html += `
+            </tbody>
+        </table>
+
+        <h4>Análisis Calculado</h4>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Parámetro</th>
+                    <th>Resultado</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    CAMPOS_ANALISIS_MEZCLA.forEach(campo => {
+
+        html += `
+            <tr>
+                <td>${campo.titulo}</td>
+                <td>
+                    <strong>
+                        ${formatoMezcla(
+                            resultado.analisis[campo.clave]
+                        )}
+                    </strong>
+                </td>
+            </tr>
+        `;
+
+    });
+
+    html += `
+            </tbody>
+        </table>
+    `;
+
+    $("mezclaResultado").innerHTML = html;
+
+}
+
+
+/* BOTÓN CALCULAR */
+
+function calcularMezcla() {
+
+    const resultado = obtenerResultadoCalculoMezcla();
+
+    if (resultado.litros <= 0) {
+
+        alert("Introduce litros en al menos una fila.");
+
+        return;
+    }
+
+    resultadoMezclaActual = resultado;
+
+    mostrarResultadoMezcla(resultado);
+
+    guardarEstadoMezcla();
+
+}
+
+
+/* TRANSFERIR AL DEPÓSITO DE DESTINO */
+
+function transferirMezcla() {
+
+    const nombreDestino = $("mezclaDestino").value.trim();
+
+    if (!nombreDestino) {
+
+        alert("Escribe el depósito de destino.");
+
+        return;
+    }
+
+    const destino = buscarDepositoMezcla(nombreDestino);
+
+    if (!destino) {
+
+        alert(
+            "No existe un depósito con ese nombre. " +
+            "Comprueba el número o el nombre."
+        );
+
+        return;
+    }
+
+    const resultado = obtenerResultadoCalculoMezcla();
+
+    if (resultado.litros <= 0) {
+
+        alert("No hay litros válidos para transferir.");
+
+        return;
+    }
+
+    const valoresValidos = CAMPOS_ANALISIS_MEZCLA.filter(
+        campo => resultado.analisis[campo.clave] !== null
+    );
+
+    if (!valoresValidos.length) {
+
+        alert("No hay ningún valor de análisis válido para transferir.");
+
+        return;
+    }
+
+    const confirmar = confirm(
+        `Se transferirán los resultados de la mezcla al depósito ${destino.nombre}.\n\n` +
+        `Litros de la mezcla: ${formatoMezcla(resultado.litros, 0)} L\n\n` +
+        "Solo se modificarán los valores calculados del análisis 2.\n" +
+        "Los valores que no se hayan podido calcular se conservarán.\n\n" +
+        "¿Quieres continuar?"
+    );
+
+    if (!confirmar) return;
+
+    if (!destino.analisis2) {
+
+        destino.analisis2 = {
+            fecha: "",
+            glucosa: "",
+            reductores: "",
+            alcohol: "",
+            ph: "",
+            acidez: "",
+            acetico: "",
+            malico: "",
+            sulfurosoLibre: ""
+        };
+
+    }
+
+    valoresValidos.forEach(campo => {
+
+        destino.analisis2[campo.clave] =
+            String(
+                Number(
+                    resultado.analisis[campo.clave].toFixed(2)
+                )
+            );
+
+    });
+
+    guardar();
+
+    resultadoMezclaActual = resultado;
+
+    mostrarResultadoMezcla(resultado);
+
+    guardarEstadoMezcla();
+
+    alert(
+        `Análisis 2 actualizado correctamente en el depósito ${destino.nombre}.`
+    );
+
+}
+
+
+/* =========================================
+   EXPORTAR MEZCLA A PDF
+========================================= */
+
+function exportarMezclaPDF() {
+
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+
+        alert("No se ha podido cargar la librería PDF.");
+
+        return;
+
+    }
+
+    const { jsPDF } = window.jspdf;
+
+    // A4 horizontal
+    const pdf = new jsPDF("landscape", "mm", "a4");
+
+    const ancho = pdf.internal.pageSize.getWidth();
+    const alto = pdf.internal.pageSize.getHeight();
+
+    const margen = 7;
+
+    const filas = obtenerDatosFilasMezcla();
+
+    const resultado = obtenerResultadoCalculoMezcla();
+
+    if (resultado.litros <= 0) {
+
+        alert("Introduce litros antes de exportar.");
+
+        return;
+
+    }
+
+    const fecha = new Date().toLocaleDateString("es-ES");
+
+    /* =====================================
+       CABECERA
+    ===================================== */
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(15);
+
+    pdf.text("INFORME DE MEZCLA", margen, 10);
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8);
+
+    pdf.text(
+        "Fecha: " + fecha,
+        ancho - margen,
+        10,
+        { align: "right" }
+    );
+
+    pdf.text(
+        "Litros Totales: " +
+        formatoMezcla(resultado.litros, 2) + " L",
+        margen,
+        16
+    );
+
+    pdf.text(
+        "Destino: " +
+        ($("mezclaDestino").value || "Sin especificar"),
+        margen + 65,
+        16
+    );
+
+    /* =====================================
+       TABLA DE MEZCLA
+    ===================================== */
+
+    const titulos = [
+        "Procedencia",
+        "Litros",
+        "Añada",
+        "Glucosa",
+        "Reductores",
+        "Alcohol",
+        "pH",
+        "Acidez",
+        "Acético",
+        "Málico",
+        "Características"
+    ];
+
+    const valores = filas.map(fila => [
+        fila.procedencia || "",
+        fila.litros || "",
+        fila.anada || "",
+        fila.glucosa || "",
+        fila.reductores || "",
+        fila.alcohol || "",
+        fila.ph || "",
+        fila.acidez || "",
+        fila.acetico || "",
+        fila.malico || "",
+        fila.caracteristicas || ""
+    ]);
+
+    const anchoTabla = ancho - margen * 2;
+
+    const proporciones = [
+        1.0, 0.65, 0.65, 0.9, 0.9,
+        0.8, 0.6, 0.8, 0.8, 0.8, 2.0
+    ];
+
+    const sumaProporciones =
+        proporciones.reduce((a, b) => a + b, 0);
+
+    const anchos = proporciones.map(
+        p => anchoTabla * p / sumaProporciones
+    );
+
+    let x = margen;
+    let y = 20;
+
+    const altoCabecera = 8;
+
+    // Cabecera de tabla
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(5.5);
+
+    titulos.forEach((titulo, i) => {
+
+        pdf.setFillColor(220, 232, 242);
+
+        pdf.rect(
+            x,
+            y,
+            anchos[i],
+            altoCabecera,
+            "FD"
+        );
+
+        const textos = pdf.splitTextToSize(
+            titulo,
+            anchos[i] - 1
+        );
+
+        pdf.text(
+            textos,
+            x + 0.5,
+            y + 3
+        );
+
+        x += anchos[i];
+
+    });
+
+    y += altoCabecera;
+
+    /* =====================================
+       FILAS
+    ===================================== */
+
+    const espacioResultados = 43;
+
+    const espacioDisponible =
+        alto - y - margen - espacioResultados;
+
+    const altoFila = Math.max(
+        3,
+        Math.min(
+            7,
+            espacioDisponible / Math.max(valores.length, 1)
+        )
+    );
+
+    const tamanoTexto = Math.max(
+        4,
+        Math.min(
+            6,
+            altoFila * 0.75
+        )
+    );
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(tamanoTexto);
+
+    valores.forEach(fila => {
+
+        x = margen;
+
+        fila.forEach((valor, i) => {
+
+            pdf.rect(
+                x,
+                y,
+                anchos[i],
+                altoFila
+            );
+
+            const texto = String(valor);
+
+            const textoAjustado =
+                pdf.splitTextToSize(
+                    texto,
+                    anchos[i] - 1
+                );
+
+            pdf.text(
+                textoAjustado.slice(0, 2),
+                x + 0.5,
+                y + Math.max(1.5, altoFila * 0.35)
+            );
+
+            x += anchos[i];
+
+        });
+
+        y += altoFila;
+
+    });
+
+    
+/* =====================================
+   RESULTADOS
+===================================== */
+
+y += 8;
+
+pdf.setFont("helvetica", "bold");
+pdf.setFontSize(10);
+
+pdf.text("RESULTADOS DE LA MEZCLA", margen, y);
+
+y += 5;
+
+// -------------------------------------
+// TABLA LITROS POR AÑADA
+// -------------------------------------
+
+pdf.setFontSize(7);
+
+pdf.setFont("helvetica", "bold");
+
+pdf.setFillColor(220, 232, 242);
+
+pdf.rect(margen, y, 35, 6, "FD");
+pdf.rect(margen + 35, y, 35, 6, "FD");
+
+pdf.text("Añada", margen + 2, y + 4);
+pdf.text("Litros", margen + 37, y + 4);
+
+y += 6;
+
+pdf.setFont("helvetica", "normal");
+
+Object.entries(resultado.anadas).forEach(
+    ([anada, litros]) => {
+
+        pdf.rect(margen, y, 35, 6);
+        pdf.rect(margen + 35, y, 35, 6);
+
+        pdf.text(
+            String(anada),
+            margen + 2,
+            y + 4
+        );
+
+        pdf.text(
+            formatoMezcla(litros, 2) + " L",
+            margen + 37,
+            y + 4
+        );
+
+        y += 6;
+
+    }
+);
+
+// -------------------------------------
+// TABLA DE ANÁLISIS
+// -------------------------------------
+
+const xAnalisis = margen;
+let yAnalisis = y + 8;
+
+pdf.setFont("helvetica", "bold");
+pdf.setFontSize(10);
+pdf.text("ANÁLISIS CALCULADO", xAnalisis, yAnalisis);
+
+yAnalisis += 5;
+
+const anchoParametro = 65;
+const anchoResultado = 35;
+const altoAnalisis = 7;
+
+pdf.setFontSize(7);
+
+pdf.setFillColor(220, 232, 242);
+
+pdf.rect(
+    xAnalisis,
+    yAnalisis,
+    anchoParametro,
+    altoAnalisis,
+    "FD"
+);
+
+pdf.rect(
+    xAnalisis + anchoParametro,
+    yAnalisis,
+    anchoResultado,
+    altoAnalisis,
+    "FD"
+);
+
+pdf.setFont("helvetica", "bold");
+
+pdf.text(
+    "Parámetro",
+    xAnalisis + 2,
+    yAnalisis + 4.5
+);
+
+pdf.text(
+    "Resultado",
+    xAnalisis + anchoParametro + 2,
+    yAnalisis + 4.5
+);
+
+yAnalisis += altoAnalisis;
+
+pdf.setFont("helvetica", "normal");
+
+CAMPOS_ANALISIS_MEZCLA.forEach(campo => {
+
+    pdf.rect(
+        xAnalisis,
+        yAnalisis,
+        anchoParametro,
+        altoAnalisis
+    );
+
+    pdf.rect(
+        xAnalisis + anchoParametro,
+        yAnalisis,
+        anchoResultado,
+        altoAnalisis
+    );
+
+    pdf.text(
+        campo.titulo,
+        xAnalisis + 2,
+        yAnalisis + 4.5
+    );
+
+    pdf.text(
+        formatoMezcla(
+            resultado.analisis[campo.clave],
+            2
+        ),
+        xAnalisis + anchoParametro + 2,
+        yAnalisis + 4.5
+    );
+
+    yAnalisis += altoAnalisis;
+
+});
+
+
+    /* =====================================
+       NOMBRE DEL ARCHIVO
+    ===================================== */
+
+    const nombreArchivo =
+        "Mezcla_" +
+        fecha.replace(/\//g, "-") +
+        ".pdf";
+
+    pdf.save(nombreArchivo);
+
+}
+
+
+
+
     /* =====================================================
        INICIALIZACIÓN
     ===================================================== */
@@ -4091,6 +5245,8 @@ if (comentarioAnalisis) {
 
 
         configurarNavegacion();
+
+        iniciarMezclas();
 
 
         /* ---------------------------------------------
